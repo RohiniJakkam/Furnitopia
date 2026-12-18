@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cart – Furnitopia</title><link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="nav"></div>
+<main class="container"><h1>Your cart</h1><div id="cartBox"></div></main>
+<footer>Furnitopia – demo project</footer>
+<script src="/js/common.js"></script>
+<script>
+const box = document.getElementById('cartBox');
+const EARN_RATE = 0.05, MAX_SHARE = 0.5;     // same rules as the server (the server is the final judge)
+
+function draw() {
+  const cart = getCart();
+  if (cart.length === 0) { box.innerHTML = '<div class="panel"><p>Your cart is empty.</p><a class="btn" href="/">Start shopping</a></div>'; return; }
+  const user = getUser();
+  const subtotal = cart.reduce((s, l) => s + l.price * l.qty, 0);
+  const maxPoints = user ? Math.min(user.rewardPoints, Math.floor(subtotal * MAX_SHARE)) : 0;
+
+  box.innerHTML = `
+    <div class="panel">
+      <table class="responsive"><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th class="right">Total</th><th></th></tr></thead><tbody>
+      ${cart.map((l, i) => `<tr>
+        <td data-label="Item">${escapeHtml(l.icon)} ${escapeHtml(l.name)}</td>
+        <td data-label="Price">${money(l.price)}</td>
+        <td data-label="Qty"><input type="number" min="1" max="20" value="${l.qty}" data-i="${i}" style="width:70px"></td>
+        <td data-label="Total" class="right">${money(l.price * l.qty)}</td>
+        <td><button class="btn danger small" data-r="${i}">Remove</button></td></tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div class="panel summary">
+      <div class="row"><span>Subtotal</span><span>${money(subtotal)}</span></div>
+      ${user ? `<div class="points-box"><b>Reward points: ${user.rewardPoints}</b>
+          <div class="muted">1 point = ₹1 off. You can use up to ${maxPoints} on this order.</div>
+          <input id="points" type="number" min="0" max="${maxPoints}" value="0" style="margin-top:6px"></div>` : ''}
+      <div class="row"><span>Points used</span><span id="used">₹0</span></div>
+      <div class="row total"><span>You pay</span><span id="pay">${money(subtotal)}</span></div>
+      <div class="row muted"><span>You will earn</span><span id="earn">${Math.floor(subtotal * EARN_RATE)} points</span></div>
+      <button id="checkout" class="btn" style="width:100%;margin-top:12px">${user ? 'Place order' : 'Log in to place order'}</button>
+      <p id="msg"></p>
+    </div>`;
+
+  box.querySelectorAll('input[data-i]').forEach((inp) => inp.addEventListener('change', () => {
+    const c = getCart(); c[inp.dataset.i].qty = Math.max(1, Math.min(20, parseInt(inp.value, 10) || 1)); saveCart(c); draw();
+  }));
+  box.querySelectorAll('button[data-r]').forEach((b) => b.addEventListener('click', () => {
+    const c = getCart(); c.splice(b.dataset.r, 1); saveCart(c); draw();
+  }));
+
+  const pointsInput = document.getElementById('points');
+  function used() { return pointsInput ? Math.max(0, Math.min(maxPoints, parseInt(pointsInput.value, 10) || 0)) : 0; }
+  if (pointsInput) pointsInput.addEventListener('input', () => {
+    const u = used(), pay = subtotal - u;
+    document.getElementById('used').textContent = '-' + money(u);
+    document.getElementById('pay').textContent = money(pay);
+    document.getElementById('earn').textContent = Math.floor(pay * EARN_RATE) + ' points';
+  });
+
+  document.getElementById('checkout').addEventListener('click', async () => {
+    if (!user) { location.href = '/login.html'; return; }
+    const msg = document.getElementById('msg');
+    try {
+      const result = await api('/orders', { method: 'POST', body: {
+        items: getCart().map((l) => ({ productId: l.id, qty: l.qty })), usePoints: used() } });
+      saveSession(localStorage.getItem(TOKEN_KEY), { ...user, rewardPoints: result.rewardPoints });
+      saveCart([]);
+      box.innerHTML = `<div class="panel"><h2 style="margin-top:0;color:var(--green)">Order placed! 🎉</h2>
+        <p>You paid <b>${money(result.order.total)}</b> and earned <b>${result.order.pointsEarned}</b> reward points.
+        You now have <b>${result.rewardPoints}</b> points.</p>
+        <a class="btn" href="/account.html">View my orders</a> <a class="btn secondary" href="/">Keep shopping</a></div>`;
+      renderNav();
+    } catch (e) { msg.className = 'error'; msg.textContent = e.message; }
+  });
+}
+draw();
+</script></body></html>

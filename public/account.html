@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My account – Furnitopia</title><link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="nav"></div>
+<main class="container"><h1>My account</h1><div id="box"><p class="muted">Loading…</p></div></main>
+<footer>Furnitopia – demo project</footer>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  if (!getUser()) { location.href = '/login.html'; return; }
+  const box = document.getElementById('box');
+  try {
+    const me = (await api('/auth/me')).user;            // fresh data from the server
+    saveSession(localStorage.getItem(TOKEN_KEY), me); renderNav();
+    const orders = await api('/orders/mine');
+    box.innerHTML = `
+      <div><span class="stat"><b>${escapeHtml(me.name)}</b>${escapeHtml(me.email)}</span>
+      <span class="stat"><b>${me.rewardPoints}</b>reward points</span>
+      <span class="stat"><b>${orders.length}</b>orders</span></div>
+      <div class="panel"><h2 style="margin-top:0">Order history</h2>
+      ${orders.length ? orders.map((o) => `
+        <div class="review"><b>${new Date(o.createdAt).toLocaleString()}</b>
+          <div>${o.items.map((i) => escapeHtml(i.name) + ' × ' + i.qty).join(', ')}</div>
+          <div class="muted">Subtotal ${money(o.subtotal)} · Points used ${o.pointsUsed} · <b>Paid ${money(o.total)}</b> · Earned ${o.pointsEarned} points</div>
+        </div>`).join('') : '<p class="muted">No orders yet.</p>'}
+      </div>`;
+  } catch (e) { box.innerHTML = '<p class="error">' + escapeHtml(e.message) + '</p>'; }
+})();
+</script></body></html>

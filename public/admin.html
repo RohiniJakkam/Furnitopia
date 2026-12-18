@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Furnitopia</title><link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="nav"></div>
+<main class="container"><h1>Admin: manage products</h1>
+  <form id="form" class="panel">
+    <h2 style="margin-top:0" id="formTitle">Add a product</h2>
+    <div class="two">
+      <div><label>Name</label><input id="name" required>
+        <label>Category</label><input id="category" required placeholder="Sofas, Beds, Chairs…">
+        <label>Description</label><textarea id="description" rows="3"></textarea></div>
+      <div><label>Price (₹)</label><input id="price" type="number" min="0" required>
+        <label>Stock</label><input id="stock" type="number" min="0" step="1" required>
+        <label>Emoji icon</label><input id="icon" value="🪑" maxlength="4">
+        <label>Card colour</label><input id="color" type="color" value="#e8eef9" style="height:42px"></div>
+    </div>
+    <button class="btn" style="margin-top:14px" id="save">Add product</button>
+    <button type="button" class="btn secondary" id="cancel" hidden>Cancel edit</button>
+    <p id="msg"></p>
+  </form>
+  <div class="panel"><table class="responsive"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+const user = getUser();
+if (!user || user.role !== 'admin') { location.href = '/login.html'; }
+let editingId = null, products = [];
+const $ = (id) => document.getElementById(id);
+
+async function load() {
+  products = await api('/products');
+  $('rows').innerHTML = products.map((p) => `<tr>
+    <td data-label="Product">${escapeHtml(p.icon)} ${escapeHtml(p.name)}</td><td data-label="Category">${escapeHtml(p.category)}</td>
+    <td data-label="Price">${money(p.price)}</td><td data-label="Stock">${p.stock}</td>
+    <td><button class="btn small" data-e="${p._id}">Edit</button> <button class="btn danger small" data-d="${p._id}">Delete</button></td></tr>`).join('');
+  document.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => edit(b.dataset.e)));
+  document.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => remove(b.dataset.d)));
+}
+function edit(id) {
+  const p = products.find((x) => x._id === id); editingId = id;
+  ['name', 'category', 'description', 'price', 'stock', 'icon', 'color'].forEach((k) => { $(k).value = p[k]; });
+  $('formTitle').textContent = 'Edit product'; $('save').textContent = 'Save changes'; $('cancel').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function reset() {
+  editingId = null; $('form').reset(); $('icon').value = '🪑'; $('color').value = '#e8eef9';
+  $('formTitle').textContent = 'Add a product'; $('save').textContent = 'Add product'; $('cancel').hidden = true;
+}
+async function remove(id) {
+  if (!confirm('Delete this product?')) return;
+  try { await api('/products/' + id, { method: 'DELETE' }); toast('Deleted'); load(); } catch (e) { toast(e.message); }
+}
+$('cancel').addEventListener('click', reset);
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: $('name').value, category: $('category').value, description: $('description').value,
+    price: Number($('price').value), stock: Number($('stock').value), icon: $('icon').value, color: $('color').value };
+  try {
+    if (editingId) await api('/products/' + editingId, { method: 'PUT', body });
+    else await api('/products', { method: 'POST', body });
+    toast('Saved'); reset(); load(); $('msg').textContent = '';
+  } catch (err) { $('msg').className = 'error'; $('msg').textContent = err.message; }
+});
+load();
+</script></body></html>

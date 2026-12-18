@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register – Furnitopia</title><link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="nav"></div>
+<main class="container"><form id="form" class="panel narrow">
+  <h2 style="margin-top:0">Create account</h2>
+  <p class="muted">Get <b>100 reward points</b> as a welcome gift.</p>
+  <label>Name</label><input id="name" required maxlength="60">
+  <label>Email</label><input id="email" type="email" required>
+  <label>Password (at least 6 characters)</label><input id="password" type="password" minlength="6" required>
+  <button class="btn" style="width:100%;margin-top:16px">Register</button>
+  <p id="msg"></p>
+  <p class="muted">Already have an account? <a href="/login.html">Log in</a></p>
+</form></main>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  try {
+    const data = await api('/auth/register', { method: 'POST', body: {
+      name: document.getElementById('name').value, email: document.getElementById('email').value,
+      password: document.getElementById('password').value } });
+    saveSession(data.token, data.user);
+    location.href = '/';
+  } catch (err) { msg.className = 'error'; msg.textContent = err.message; }
+});
+</script></body></html>
